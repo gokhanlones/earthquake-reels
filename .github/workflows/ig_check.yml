@@ -1,0 +1,39 @@
+name: IG access check (read-only)
+on:
+  push:
+    branches: [ig-check]
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check page token for Instagram access
+        env:
+          FB_TOKEN: ${{ secrets.FACEBOOK_PAGE_TOKEN }}
+          FB_PAGE_ID: ${{ secrets.FACEBOOK_PAGE_ID }}
+        run: |
+          python3 - <<'PY'
+          import os, json, urllib.request, urllib.parse
+          t = os.environ.get("FB_TOKEN","").strip(); p = os.environ.get("FB_PAGE_ID","").strip()
+          print("token present:", bool(t), "page id present:", bool(p))
+          def get(path, **q):
+              q["access_token"] = t
+              url = f"https://graph.facebook.com/v20.0/{path}?" + urllib.parse.urlencode(q)
+              try:
+                  with urllib.request.urlopen(url, timeout=30) as r: return json.load(r)
+              except urllib.error.HTTPError as e:
+                  return {"http_error": e.code, "body": json.loads(e.read() or b"{}").get("error", {}).get("message")}
+          d = get("debug_token", input_token=t).get("data", {})
+          print("type:", d.get("type"), "| valid:", d.get("is_valid"), "| expires_at:", d.get("expires_at"), "| data_access_expires_at:", d.get("data_access_expires_at"))
+          print("scopes:", d.get("scopes"))
+          r = get(p, fields="name,instagram_business_account{id,username}")
+          print("page name:", r.get("name"))
+          iba = r.get("instagram_business_account") or {}
+          print("ig username:", iba.get("username"), "| ig id found:", bool(iba.get("id")))
+          if "http_error" in r: print("error:", r)
+          if iba.get("id"):
+              lim = get(f"{iba['id']}/content_publishing_limit", fields="config,quota_usage")
+              print("publishing limit:", lim)
+          PY
