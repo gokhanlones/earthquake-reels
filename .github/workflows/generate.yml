@@ -279,6 +279,16 @@ jobs:
           print(f"Facebook post published. ID: {result['id']}")
           PY
 
+      - name: Publish Instagram story
+        if: steps.check.outputs.duplicate == 'false'
+        continue-on-error: true
+        env:
+          FB_TOKEN: ${{ secrets.FACEBOOK_PAGE_TOKEN }}
+          FB_PAGE_ID: ${{ secrets.FACEBOOK_PAGE_ID }}
+          GH_TOKEN: ${{ github.token }}
+          STORY_MIN_MAG: "3.0"
+        run: python post_story.py
+
       - name: Save and commit ids.json
         if: steps.check.outputs.duplicate == 'false'
         env:
