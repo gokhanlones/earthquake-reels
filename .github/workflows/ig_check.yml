@@ -1,26 +1,34 @@
-name: IG story dry run (no publish)
+name: IG access check (read-only)
 on:
   push:
     branches: [ig-check]
 permissions:
-  contents: write
+  contents: read
 jobs:
-  dry:
+  check:
     runs-on: ubuntu-latest
-    timeout-minutes: 8
+    timeout-minutes: 5
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.12"
-      - run: pip install pillow numpy requests
-      - run: python generate.py "3.5" "Mindanao" "Philippines" "11 km" "2026-11-14 21:04 UTC"
-      - name: Dry run (container only, not published)
+      - name: Check page token (read-only)
         env:
           FB_TOKEN: ${{ secrets.FACEBOOK_PAGE_TOKEN }}
           FB_PAGE_ID: ${{ secrets.FACEBOOK_PAGE_ID }}
-          GH_TOKEN: ${{ github.token }}
-          QUAKE_ID: dryrun_sample
-          MAG: "3.5"
-          DRY_RUN: "1"
-        run: python post_story.py
+        run: |
+          python3 - <<'PY'
+          import os, json, urllib.request, urllib.parse
+          t = os.environ.get("FB_TOKEN","").strip(); p = os.environ.get("FB_PAGE_ID","").strip()
+          def get(path, **q):
+              q["access_token"] = t
+              url = f"https://graph.facebook.com/v20.0/{path}?" + urllib.parse.urlencode(q)
+              try:
+                  with urllib.request.urlopen(url, timeout=30) as r: return json.load(r)
+              except urllib.error.HTTPError as e:
+                  err = json.loads(e.read() or b"{}").get("error", {})
+                  return {"http_error": e.code, "code": err.get("code"), "subcode": err.get("error_subcode"), "msg": err.get("message")}
+          d = get("debug_token", input_token=t)
+          dd = d.get("data", {})
+          print("RESULT debug:", {k: dd.get(k) for k in ("type","is_valid","expires_at","data_access_expires_at")}, "| err:", d.get("msg"), d.get("code"), d.get("subcode"))
+          if dd.get("error"): print("RESULT token error:", dd["error"].get("message"), dd["error"].get("code"), dd["error"].get("subcode"))
+          r = get(p, fields="name,instagram_business_account{username}")
+          print("RESULT page:", r.get("name"), "| ig:", (r.get("instagram_business_account") or {}).get("username"), "| err:", r.get("msg"), r.get("code"), r.get("subcode"))
+          PY

@@ -75,6 +75,25 @@ def main():
         print(f"M{mag:.1f} < M{min_mag:.1f}, hikaye atlanıyor.")
         return
 
+    # Depth filter: DEPTH arrives like "11 km".
+    max_depth = float(os.environ.get("STORY_MAX_DEPTH_KM", "50") or 50)
+    m = re.search(r"[-+]?\d+(?:\.\d+)?", os.environ.get("DEPTH", ""))
+    if not m:
+        print(f"Derinlik okunamadı ({os.environ.get('DEPTH')!r}), hikaye atlanıyor.")
+        return
+    depth_km = float(m.group())
+    if depth_km > max_depth:
+        print(f"Derinlik {depth_km:g} km > {max_depth:g} km, hikaye atlanıyor.")
+        return
+
+    # Land-only filter using the epicentre coordinates.
+    if os.environ.get("STORY_LAND_ONLY", "1") == "1":
+        from global_land_mask import globe
+        lat, lon = float(os.environ["LAT"]), float(os.environ["LON"])
+        if not globe.is_land(lat, lon):
+            print(f"Merkez üssü denizde ({lat}, {lon}), hikaye atlanıyor.")
+            return
+
     page = graph_get(page_id, token, fields="instagram_business_account")
     ig_id = (page.get("instagram_business_account") or {}).get("id")
     if not ig_id:
