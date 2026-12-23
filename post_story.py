@@ -116,6 +116,10 @@ def main():
     else:
         fail("Container zamanında hazır olmadı.")
 
+    if os.environ.get("DRY_RUN") == "1":
+        print("DRY_RUN: container hazır, yayınlanmadı.")
+        return
+
     published = graph_post(f"{ig_id}/media_publish", token, creation_id=creation_id)
     if not published.get("id"):
         fail(f"Yayınlanamadı: {published}")
