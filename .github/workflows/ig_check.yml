@@ -28,6 +28,11 @@ jobs:
           d = get("debug_token", input_token=t).get("data", {})
           print("type:", d.get("type"), "| valid:", d.get("is_valid"), "| expires_at:", d.get("expires_at"), "| data_access_expires_at:", d.get("data_access_expires_at"))
           print("scopes:", d.get("scopes"))
+          print("granular:", [(g.get("scope"), len(g.get("target_ids") or [])) for g in d.get("granular_scopes", [])])
+          r2 = get(p, fields="connected_instagram_account{id,username},instagram_business_account")
+          print("connected_ig:", (r2.get("connected_instagram_account") or {}).get("username"), "| err:", r2.get("body"))
+          r3 = get(f"{p}/instagram_accounts", fields="id,username")
+          print("page instagram_accounts:", [a.get("username") for a in r3.get("data", [])], "| err:", r3.get("body"))
           r = get(p, fields="name,instagram_business_account{id,username}")
           print("page name:", r.get("name"))
           iba = r.get("instagram_business_account") or {}
